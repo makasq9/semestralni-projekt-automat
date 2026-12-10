@@ -1,9 +1,10 @@
 ﻿string again = "a";
 
-// 1D pole pro názvy, ceny nápojů a povolené mince
+// 1D pole pro názvy, ceny nápojů a mince v automatu (od největší po nejmenší)
 string[] napoje = { "Espresso", "Cappuccino", "Latte Macchiato", "Horká čokoláda" };
 int[] ceny = { 35, 45, 55, 40 };
-int[] povoleneMince = { 1, 2, 5, 10, 20, 50 };
+int[] povoleneMince = { 50, 20, 10, 5, 2, 1 };
+int[] pocetMinci = { 2, 5, 5, 5, 5, 10 }; // Počáteční zásoba mincí v mincovníku
 
 while (again.ToLower() == "a")
 {
@@ -50,9 +51,10 @@ while (again.ToLower() == "a")
     Console.WriteLine("Povolené mince: 1, 2, 5, 10, 20, 50 Kč (zadejte 0 pro zrušení)");
     Console.WriteLine();
 
-    // Platba mincemi
+    // Platba mincemi a evidence mincí vložených během této objednávky
     int vlozeno = 0;
     bool zruseno = false;
+    int[] vlozeneMince = new int[povoleneMince.Length];
 
     while (vlozeno < cenaNapoje)
     {
@@ -74,20 +76,21 @@ while (again.ToLower() == "a")
             break;
         }
 
-        // Ověření, zda je mince v poli povoleneMince
-        bool jePlatna = false;
+        // Hledání indexu mince v poli povoleneMince
+        int indexMince = -1;
         for (int i = 0; i < povoleneMince.Length; i++)
         {
             if (povoleneMince[i] == mince)
             {
-                jePlatna = true;
+                indexMince = i;
                 break;
             }
         }
 
-        if (jePlatna)
+        if (indexMince != -1)
         {
             vlozeno += mince;
+            vlozeneMince[indexMince]++;
         }
         else
         {
@@ -97,7 +100,7 @@ while (again.ToLower() == "a")
         }
     }
 
-    // Výsledek objednávky
+    // Výsledek objednávky a výpočet vrácení mincí z mincovníku
     Console.WriteLine();
     if (zruseno)
     {
@@ -108,18 +111,68 @@ while (again.ToLower() == "a")
     else
     {
         int vraceni = vlozeno - cenaNapoje;
-        Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine($"Připravuji nápoj: {vybranyNapoj}...");
-        Console.WriteLine("Nápoj je hotový! Dobrou chuť.");
-        if (vraceni > 0)
+        int[] vraceneMince = new int[povoleneMince.Length];
+        int zbyvaVratit = vraceni;
+
+        // Skládání vrácení od největší mince po nejmenší podle dostupných zásob
+        for (int i = 0; i < povoleneMince.Length; i++)
         {
-            Console.WriteLine($"Vracím přeplatek: {vraceni} Kč.");
+            int dostupne = pocetMinci[i] + vlozeneMince[i];
+            while (zbyvaVratit >= povoleneMince[i] && dostupne > 0)
+            {
+                zbyvaVratit -= povoleneMince[i];
+                dostupne--;
+                vraceneMince[i]++;
+            }
         }
-        Console.ResetColor();
+
+        if (zbyvaVratit > 0)
+        {
+            // Automat nemá dostatek drobných na přesné vrácení
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("Automat nemá dostatek drobných na vrácení!");
+            Console.WriteLine($"Objednávka zrušena, vracím vloženou částku: {vlozeno} Kč.");
+            Console.ResetColor();
+        }
+        else
+        {
+            // Aktualizace stavu mincovníku (přičteme vložené a odečteme vrácené mince)
+            for (int i = 0; i < povoleneMince.Length; i++)
+            {
+                pocetMinci[i] = pocetMinci[i] + vlozeneMince[i] - vraceneMince[i];
+            }
+
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine($"Připravuji nápoj: {vybranyNapoj}...");
+            Console.WriteLine("Nápoj je hotový! Dobrou chuť.");
+
+            if (vraceni > 0)
+            {
+                Console.WriteLine($"Vracím přeplatek {vraceni} Kč v mincích:");
+                for (int i = 0; i < povoleneMince.Length; i++)
+                {
+                    if (vraceneMince[i] > 0)
+                    {
+                        Console.WriteLine($"  {vraceneMince[i]}x {povoleneMince[i]} Kč");
+                    }
+                }
+            }
+            Console.ResetColor();
+        }
     }
 
-    // Dotaz na opakování programu
+    // Informační přehled mincí v mincovníku (pro kontrolu běhu)
     Console.WriteLine();
+    Console.ForegroundColor = ConsoleColor.DarkGray;
+    Console.Write("Mincovník: ");
+    for (int i = 0; i < povoleneMince.Length; i++)
+    {
+        Console.Write($"{povoleneMince[i]}Kč:{pocetMinci[i]}ks  ");
+    }
+    Console.WriteLine();
+    Console.ResetColor();
+
+    // Dotaz na opakování programu
     Console.WriteLine("============================================");
     Console.Write("Chcete program spustit znovu? (a = ano, jiná klávesa = konec): ");
     again = Console.ReadLine() ?? "";
